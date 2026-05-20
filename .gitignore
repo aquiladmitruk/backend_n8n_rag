@@ -1,0 +1,20 @@
+# Credenciais e chaves de API
+.env
+.env.local
+credentials.json
+
+# Node modules (se usar n8n localmente)
+node_modules/
+
+# Logs
+*.log
+
+# Arquivos de documentação local (não enviar ao GitHub)
+COMANDOS_GIT.md
+CONTRIBUTING.md
+INICIO_RAPIDO.md
+init-git.bat
+RESUMO_PROJETO.md
+SECURITY.md
+SETUP.md
+LICENSE

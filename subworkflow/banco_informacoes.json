@@ -1,0 +1,137 @@
+{
+  "name": "banco_informacoes",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "b5942df6-0160-4ef7-965d-57583acdc8aa",
+      "name": "Replace me with your logic",
+      "type": "n8n-nodes-base.noOp",
+      "position": [
+        512,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/embeddings",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.OPENAI_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"input\": \"{{ $json.termo_busca }}\", \n  \"model\": \"text-embedding-3-small\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        96,
+        352
+      ],
+      "id": "b86787eb-de9c-4ec9-8aaf-ff7fb636150c",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH busca_vetorial AS (\n    SELECT\n        id,\n        text,\n        nome_documento,\n        pagina_documento,\n        chunk_index,\n        metadados,\n        fonte,\n        1 - (embedding <=> '[{{ $json.data[0].embedding }}]'::vector) AS score_vetorial\n    FROM evol7_core_desenvolvimento.base_conhecimento\n    WHERE ativo = true\n      AND embedding IS NOT NULL\n      AND nome_documento = '{{ $('Start').item.json.nome_documento }}'\n),\nbusca_lexical AS (\n    SELECT\n        id,\n        ts_rank(\n            to_tsvector('portuguese', text),\n            plainto_tsquery('portuguese', '{{ $('Start').item.json.termo_busca }}')\n        ) AS score_lexical\n    FROM evol7_core_desenvolvimento.base_conhecimento\n    WHERE ativo = true\n      AND nome_documento = '{{ $('Start').item.json.nome_documento }}'\n      AND to_tsvector('portuguese', text) @@ plainto_tsquery('portuguese', '{{ $('Start').item.json.termo_busca }}')\n),\nhibrido AS (\n    SELECT\n        v.id,\n        v.text,\n        v.nome_documento,\n        v.pagina_documento,\n        v.chunk_index,\n        v.metadados,\n        v.fonte,\n        v.score_vetorial,\n        COALESCE(l.score_lexical, 0) AS score_lexical,\n        (v.score_vetorial * 0.7) + (COALESCE(l.score_lexical, 0) * 0.3) AS score_final\n    FROM busca_vetorial v\n    LEFT JOIN busca_lexical l ON v.id = l.id\n)\nSELECT *\nFROM hibrido\nORDER BY score_final DESC\nLIMIT 10;\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        304,
+        352
+      ],
+      "id": "72352e1c-eae0-40c6-bf60-29dcd8e69819",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "id": "8xnZYRxBdrW6INBo",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "termo_busca"
+            },
+            {
+              "name": "nome_documento"
+            }
+          ]
+        }
+      },
+      "id": "c055762a-8fe7-4141-a639-df2372f30060",
+      "typeVersion": 1.1,
+      "name": "Start1",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "position": [
+        -128,
+        352
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Replace me with your logic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "05db680f-01f9-45a0-b6c5-e39de522c07b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ee5d1fcca9b2fef7d8b3fefff89181c62ca79493fafb7d98b34be2082a6353ec"
+  },
+  "id": "Gc3FErS3oFKzbQBP",
+  "tags": []
+}
